@@ -1,0 +1,6 @@
+app/Http/Controllers/Api/ProfileController.php:10:use App\Models\UserMaterialProgress;
+app/Http/Controllers/Api/ProfileController.php:133:        $materials = UserMaterialProgress::where('user_id', $user->id)
+app/Http/Controllers/Api/ProgressController.php:8:use App\Models\UserMaterialProgress;
+app/Http/Controllers/Api/ProgressController.php:25:        $progress = UserMaterialProgress::firstOrNew([
+app/Http/Controllers/Api/ProgressController.php:34:        $progress->completed_at = $data['status'] === 'completed' ? ($progress->completed_at ?? now()) : null;
+app/Http/Controllers/Api/ProgressController.php:63:            $completed = UserMaterialProgress::where('user_id', $user->id)

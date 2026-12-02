@@ -1,0 +1,200 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class AiMessage extends Model
+{
+    const UPDATED_AT = null;
+
+    protected $fillable = [
+        'ai_conversation_id',
+        'role',
+        'content',
+        'token_usage'
+    ];
+
+    public function conversation()
+    {
+        return $this->belongsTo(AiConversation::class, 'ai_conversation_id');
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class AiConversation extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'title',
+        'context_field_id'
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function contextField()
+    {
+        return $this->belongsTo(Field::class, 'context_field_id');
+    }
+
+    public function messages()
+    {
+        return $this->hasMany(AiMessage::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class MessageAttachment extends Model
+{
+    protected $fillable = [
+        'message_id',
+        'file_path',
+        'original_name',
+        'mime_type',
+        'file_size',
+        'file_deleted_at',
+    ];
+
+    // Lokasi berkas di server tidak perlu sampai ke aplikasi.
+    protected $hidden = ['file_path'];
+
+    protected $casts = ['file_deleted_at' => 'datetime'];
+
+    public function message()
+    {
+        return $this->belongsTo(Message::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class VaultFile extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'original_name',
+        'encrypted_path',
+        'mime_type',
+        'file_size',
+        'encryption_version'
+    ];
+
+    protected $hidden = [
+        'encrypted_path'
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Report extends Model
+{
+    protected $fillable = [
+        'reporter_id',
+        'target_type',
+        'target_id',
+        'reason',
+        'description',
+        'status',
+        'handled_by',
+        'handled_at'
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'handled_at' => 'datetime',
+        ];
+    }
+
+    public function reporter()
+    {
+        return $this->belongsTo(User::class, 'reporter_id');
+    }
+
+    public function handler()
+    {
+        return $this->belongsTo(User::class, 'handled_by');
+    }
+
+    /**
+     * Target laporan bersifat polimorfik. Daftarkan morph map di AppServiceProvider
+     * (lihat README) agar `target_type` bernilai post|comment|learning_post|message|user.
+     */
+    public function target()
+    {
+        return $this->morphTo();
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Certificate extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'title',
+        'issuer',
+        'issued_at',
+        'credential_url',
+        'file_path'
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'issued_at' => 'date',
+        ];
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class PortfolioProject extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'title',
+        'description',
+        'project_url',
+        'repository_url',
+        'image_path'
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}

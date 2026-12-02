@@ -1,0 +1,175 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class PortfolioProject extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'title',
+        'description',
+        'project_url',
+        'repository_url',
+        'image_path'
+    ];
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Certificate extends Model
+{
+    protected $fillable = [
+        'user_id',
+        'title',
+        'issuer',
+        'issued_at',
+        'credential_url',
+        'file_path'
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'issued_at' => 'date',
+        ];
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class UserMaterialProgress extends Model
+{
+    protected $table = 'user_material_progress';
+
+    protected $fillable = [
+        'user_id',
+        'material_id',
+        'status',
+        'started_at',
+        'completed_at'
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'started_at' => 'datetime',
+            'completed_at' => 'datetime',
+        ];
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function material()
+    {
+        return $this->belongsTo(Material::class);
+    }
+}
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class Material extends Model
+{
+    protected $fillable = [
+        'field_id',
+        'roadmap_step_id',
+        'created_by',
+        'source_type',
+        'title',
+        'description',
+        'content_type',
+        'file_path',
+        'external_url',
+        'moderation_status',
+        'published_at'
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'published_at' => 'datetime',
+        ];
+    }
+
+    public function field()
+    {
+        return $this->belongsTo(Field::class);
+    }
+
+    public function step()
+    {
+        return $this->belongsTo(RoadmapStep::class, 'roadmap_step_id');
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function progress()
+    {
+        return $this->hasMany(UserMaterialProgress::class);
+    }
+
+    public function scopeApproved($query)
+    {
+        return $query->where('moderation_status', 'approved');
+    }
+
+    public function scopeOfficial($query)
+    {
+        return $query->where('source_type', 'official');
+    }
+}
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('user_material_progress', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('material_id')->constrained()->cascadeOnDelete();
+            $table->enum('status', ['not_started', 'in_progress', 'completed'])->default('not_started');
+            $table->timestamp('started_at')->nullable();
+            $table->timestamp('completed_at')->nullable();
+            $table->timestamps();
+
+            $table->unique(['user_id', 'material_id']);
+            $table->index(['user_id', 'status']);
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('user_material_progress');
+    }
+};

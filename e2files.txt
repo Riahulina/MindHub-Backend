@@ -1,0 +1,8 @@
+app/Console/Commands/PurgeChatAttachments.php
+app/Http/Controllers/Api/AiController.php
+app/Models/AiConversation.php
+app/Models/AiMessage.php
+app/Models/Message.php
+app/Models/MessageAttachment.php
+app/Models/User.php
+app/Services/AiAssistant.php
