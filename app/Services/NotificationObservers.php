@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Models\Comment;
+use App\Models\ConversationParticipant;
+use App\Models\DeviceToken;
 use App\Models\Material;
+use App\Models\Message;
 use App\Models\PostLike;
 use App\Models\Roadmap;
 use App\Models\UserNotification;
@@ -18,6 +21,36 @@ class NotificationObservers
 {
     public static function register(): void
     {
+        // Pesan chat baru -> push ke peserta lain (sinyal realtime ditangani ChatObservers/ChatBroadcaster).
+        // Dijalankan setelah transaksi commit supaya pesan pasti sudah tersimpan saat aplikasi mengambilnya.
+        Message::created(function (Message $m) {
+            DB::afterCommit(function () use ($m) {
+                if ($m->message_type === 'system') {
+                    return;
+                }
+                $others = ConversationParticipant::where('conversation_id', $m->conversation_id)
+                    ->where('user_id', '!=', $m->sender_id)->pluck('user_id')->all();
+                if (empty($others)) {
+                    return;
+                }
+                $sender = $m->sender?->name ?? 'Pesan baru';
+                $preview = match ($m->message_type) {
+                    'image' => 'Foto',
+                    'document' => 'Dokumen',
+                    default => Str::limit((string) $m->body, 120),
+                };
+                Push::later($others, $sender, $preview, [
+                    'type' => 'chat',
+                    'conversation_id' => $m->conversation_id,
+                ]);
+            });
+        });
+
+        // Logout / token login dihapus -> token push perangkat itu ikut dihapus (tidak ada push ke akun yang sudah keluar).
+        \Laravel\Sanctum\PersonalAccessToken::deleted(function ($token) {
+            DeviceToken::where('access_token_id', $token->id)->delete();
+        });
+
         // Komentar baru -> pemilik posting (dan pemilik komentar bila ini balasan)
         Comment::created(function (Comment $c) {
             $post = $c->post;
@@ -51,7 +84,9 @@ class NotificationObservers
             }
             $actor = $l->user?->name ?? 'Seseorang';
             Notifier::send($post->user_id, 'post_like', "{$actor} menyukai postinganmu", Str::limit($post->content, 80), [
-                'post_id' => $post->id, 'community_id' => $post->community_id, 'actor_id' => $l->user_id,
+                'post_id' => $post->id,
+                'community_id' => $post->community_id,
+                'actor_id' => $l->user_id,
             ]);
         });
 
@@ -80,7 +115,8 @@ class NotificationObservers
                 return;
             }
             Notifier::send(self::fieldUsers($r->field_id, except: $r->created_by), 'roadmap_new', 'Roadmap baru di bidangmu', $r->title, [
-                'roadmap_id' => $r->id, 'field_id' => $r->field_id,
+                'roadmap_id' => $r->id,
+                'field_id' => $r->field_id,
             ]);
         };
         Roadmap::created($roadmapPublished);
@@ -99,7 +135,7 @@ class NotificationObservers
         }
 
         return DB::table('user_fields')->where('field_id', $fieldId)
-            ->when($except, fn ($q) => $q->where('user_id', '!=', $except))
+            ->when($except, fn($q) => $q->where('user_id', '!=', $except))
             ->pluck('user_id')->all();
     }
 }

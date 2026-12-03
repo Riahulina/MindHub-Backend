@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\MessageRead;
+use App\Services\FileCrypt;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -56,9 +57,10 @@ class MessageController extends Controller
             ]);
 
             if ($file) {
-                // Disk 'local' = private (tidak bisa diakses lewat URL publik), nama acak.
+                // Disk 'local' = private (tidak bisa diakses lewat URL publik), nama acak,
+                // dan isi berkas dienkripsi (AES-256-GCM) sebelum ditulis ke disk.
                 $m->attachments()->create([
-                    'file_path' => $file->store('chat/' . $conversation->id, 'local'),
+                    'file_path' => FileCrypt::storeUploaded($file, 'chat/' . $conversation->id),
                     'original_name' => $file->getClientOriginalName(),
                     'mime_type' => $file->getMimeType(),
                     'file_size' => $file->getSize(),
@@ -109,7 +111,8 @@ class MessageController extends Controller
             return response()->json(['message' => 'Berkas sudah tidak tersedia.'], 410);
         }
 
-        return Storage::disk('local')->download($att->file_path, $att->original_name);
+        // Didekripsi saat dikirim ke penerima. Berkas lama yang belum terenkripsi tetap bisa diunduh.
+        return FileCrypt::download($att->file_path, $att->original_name, $att->mime_type);
     }
 
     /**
